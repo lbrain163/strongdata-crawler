@@ -1,0 +1,22 @@
+server:
+  port: 8089
+
+pm:
+  base-url: "http://pm.strongdata.com.cn:8200"
+  username: "${PM_USERNAME:}"
+  password: "${PM_PASSWORD:}"
+  # 查询类型（页面上“查询类型”下拉框）：已提交日报=3，未提交日报=1，工作量不饱和=2
+  flag: "3"
+  projects:
+    - "铁塔能源-备电237-1"
+    - "铁塔能源-低速充电215-1"
+    - "铁塔智联-两翼组件化541-4"
+
+crawler:
+  output-dir: "./output"
+  slice-mode: "WEEK" # DAY / WEEK / MONTH
+  page-size: 50
+  user-agent: "pcmp-strongdata-crawler/0.0.1"
+
+supabase:
+  storage-bucket: "strongdata-raw"

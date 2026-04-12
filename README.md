@@ -36,14 +36,9 @@ export PM_PASSWORD="你的真实密码"
 # Supabase Storage
 export SUPABASE_URL="https://<project-ref>.supabase.co"
 export SUPABASE_SERVICE_ROLE_KEY="..."   # 服务端写入用（权限很大，请妥善保管）
-
-# Supabase Postgres（来自你提供的 Navicat 连接信息）
-export SUPABASE_PG_HOST="aws-1-ap-northeast-2.pooler.supabase.com"
-export SUPABASE_PG_PORT="5432"
-export SUPABASE_PG_DB="postgres"
-export SUPABASE_PG_USER="postgres.zawwjpebugrqdrbwjhtx"
-export SUPABASE_PG_PASSWORD="***"
 ```
+
+> 说明：当前版本的“数据库写入”通过 **Supabase PostgREST（HTTPS 443）** 完成，不需要直连 `5432`。
 
 ### 3) 启动服务
 ```bash
