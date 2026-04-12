@@ -1,5 +1,7 @@
 package com.pcmp.strongdata.rest;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -33,6 +35,7 @@ public class SupabasePostgrestClient implements AutoCloseable {
   private final String baseUrl; // e.g. https://xxx.supabase.co
   private final String serviceRoleKey;
   private final CloseableHttpClient http;
+  private final ObjectMapper om = new ObjectMapper();
 
   public SupabasePostgrestClient(String baseUrl, String serviceRoleKey) {
     this.baseUrl = Objects.requireNonNull(baseUrl, "baseUrl 不能为空").replaceAll("/+$", "");
@@ -79,6 +82,33 @@ public class SupabasePostgrestClient implements AutoCloseable {
     }
   }
 
+  /** upsert 并返回第一条记录的 id（用于获取 raw_id 供 biz 关联）。 */
+  public long upsertReturningFirstId(String schema, String table, String onConflict, String jsonArrayBody)
+      throws IOException {
+    String url = baseUrl + "/rest/v1/" + table + "?on_conflict=" + enc(onConflict);
+
+    HttpPost req = new HttpPost(URI.create(url));
+    req.setHeader("Authorization", "Bearer " + serviceRoleKey);
+    req.setHeader("apikey", serviceRoleKey);
+    req.setHeader("Content-Type", ContentType.APPLICATION_JSON.getMimeType());
+    req.setHeader("Prefer", "resolution=merge-duplicates,return=representation");
+    req.setHeader("Content-Profile", schema);
+    req.setEntity(new StringEntity(jsonArrayBody, ContentType.APPLICATION_JSON));
+
+    try (CloseableHttpResponse resp = http.execute(req)) {
+      int code = resp.getCode();
+      String text = readText(resp);
+      if (code / 100 != 2) {
+        throw new IOException("PostgREST upsert(returning) 失败: http=" + code + ", body=" + text);
+      }
+      JsonNode node = om.readTree(text == null ? "[]" : text);
+      if (node.isArray() && node.size() > 0) {
+        return node.get(0).path("id").asLong();
+      }
+      throw new IOException("PostgREST 未返回 id（请确认表有 id 列且 return=representation 生效）");
+    }
+  }
+
   private static String enc(String s) {
     return URLEncoder.encode(s, StandardCharsets.UTF_8);
   }
@@ -96,4 +126,3 @@ public class SupabasePostgrestClient implements AutoCloseable {
     http.close();
   }
 }
-
