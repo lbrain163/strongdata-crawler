@@ -40,6 +40,8 @@ public class StrongdataApiClient implements AutoCloseable {
   private final ObjectMapper om = new ObjectMapper();
   private final BasicCookieStore cookieStore = new BasicCookieStore();
   private final CloseableHttpClient http;
+  /** 登录后从返回体拿到的 token，后续接口调用需要通过 X-Token 透传。 */
+  private volatile String xToken;
 
   public StrongdataApiClient(String baseUrl, String userAgent, Duration timeout) {
     this.baseUrl = Objects.requireNonNull(baseUrl);
@@ -65,6 +67,11 @@ public class StrongdataApiClient implements AutoCloseable {
     JsonNode res = postJson("/system/userInfo/userLogin", payload);
     if (!"SUCCESS".equalsIgnoreCase(res.path("resultStat").asText())) {
       throw new IOException("登录失败: " + res.path("mess").asText());
+    }
+    // strongdata 登录响应 data[0].token 作为后续接口请求头 X-Token
+    String token = res.path("data").path(0).path("token").asText("");
+    if (token != null && !token.isBlank()) {
+      this.xToken = token;
     }
     return res;
   }
@@ -109,6 +116,9 @@ public class StrongdataApiClient implements AutoCloseable {
   public byte[] downloadBytes(String url) throws IOException {
     HttpGet req = new HttpGet(url);
     req.setHeader("User-Agent", userAgent);
+    if (xToken != null && !xToken.isBlank()) {
+      req.setHeader("X-Token", xToken);
+    }
     try (CloseableHttpResponse resp = http.execute(req)) {
       int code = resp.getCode();
       if (code / 100 != 2) {
@@ -124,6 +134,9 @@ public class StrongdataApiClient implements AutoCloseable {
     HttpPost req = new HttpPost(URI.create(url));
     req.setHeader("User-Agent", userAgent);
     req.setHeader("Accept", ContentType.APPLICATION_JSON.getMimeType());
+    if (xToken != null && !xToken.isBlank()) {
+      req.setHeader("X-Token", xToken);
+    }
 
     String json = om.writeValueAsString(body == null ? om.createObjectNode() : body);
     req.setEntity(new StringEntity(json, ContentType.APPLICATION_JSON));
